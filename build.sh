@@ -15,10 +15,17 @@ if ! git -C mesa fetch --depth 1 origin "$MESA_COMMIT"; then
 fi
 git -C mesa checkout "$MESA_COMMIT"
 
-echo "=== 2. Patching Android NDK Path ==="
+echo "=== 2. Patching Android NDK Path & Bindgen Clang Resource Dir ==="
 ACTUAL_NDK="${ANDROID_NDK_HOME:-$1}"
+TOOLCHAIN="$ACTUAL_NDK/toolchains/llvm/prebuilt/linux-x86_64"
+CLANG_RES=$("$TOOLCHAIN/bin/aarch64-linux-android29-clang" -print-resource-dir)
 echo "Using NDK: $ACTUAL_NDK"
+echo "Clang Resource Dir: $CLANG_RES"
+
 sed -i "s|^ndk = .*|ndk = '$ACTUAL_NDK'|g" cross/android-aarch64.ini
+sed -i "s|'-D__ANDROID_API__=' + api\]|'-D__ANDROID_API__=' + api, '-resource-dir=$CLANG_RES']|g" cross/android-aarch64.ini
+
+export LIBCLANG_PATH="$TOOLCHAIN/lib"
 
 echo "=== 3. Configuring Meson (Gaming Stable Release + LTO) ==="
 meson setup build-android \
@@ -34,7 +41,7 @@ if ! ninja -C build-android; then
 fi
 
 echo "=== 5. Stripping Binary & Creating Adrenotools Zip ==="
-NDK_BIN="$ACTUAL_NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
+NDK_BIN="$TOOLCHAIN/bin"
 mkdir -p package
 "$NDK_BIN/llvm-strip" --strip-unneeded -o package/libvulkan_malisx2.so build-android/src/libvulkan_malisx2.so
 
