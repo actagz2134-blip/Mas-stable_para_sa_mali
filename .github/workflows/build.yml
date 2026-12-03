@@ -15,14 +15,12 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Run Exact Mesa Checkout Command from README
+      - name: Run Exact Mesa Checkout Command from Meson
         run: |
-          echo "=== Checking README.md for Mesa command ==="
-          grep -n -C 5 "b5f8787e44083b4840f605b595e79fcf61077175" README.md || cat README.md
           mkdir -p mesa
           git -C mesa init
-          MESA_CMD=$(grep -E "git.*b5f8787e44083b4840f605b595e79fcf61077175" README.md | sed 's/^[[:space:]]*//')
-          echo "Executing: $MESA_CMD"
+          MESA_CMD=$(grep -E "git -C mesa" meson.build README.md | sed 's/.*\(git -C mesa.*\)/\1/' | tr -d "'\"\\" | head -n 1)
+          echo "Found command: $MESA_CMD"
           eval "$MESA_CMD"
 
       - name: Install system dependencies
