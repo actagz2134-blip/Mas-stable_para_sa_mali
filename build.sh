@@ -19,13 +19,16 @@ echo "=== 2. Patching Android NDK Path & Bindgen Clang Resource Dir ==="
 ACTUAL_NDK="${ANDROID_NDK_HOME:-$1}"
 TOOLCHAIN="$ACTUAL_NDK/toolchains/llvm/prebuilt/linux-x86_64"
 CLANG_RES=$("$TOOLCHAIN/bin/aarch64-linux-android29-clang" -print-resource-dir)
+SYS_LIBCLANG=$(dirname "$(find /usr/lib -name "libclang-*.so*" | head -n 1)")
+
 echo "Using NDK: $ACTUAL_NDK"
 echo "Clang Resource Dir: $CLANG_RES"
+echo "System libclang Dir: $SYS_LIBCLANG"
 
 sed -i "s|^ndk = .*|ndk = '$ACTUAL_NDK'|g" cross/android-aarch64.ini
 sed -i "s|'-D__ANDROID_API__=' + api\]|'-D__ANDROID_API__=' + api, '-resource-dir=$CLANG_RES']|g" cross/android-aarch64.ini
 
-export LIBCLANG_PATH="$TOOLCHAIN/lib"
+export LIBCLANG_PATH="$SYS_LIBCLANG"
 
 echo "=== 3. Configuring Meson (Gaming Stable Release + LTO) ==="
 meson setup build-android \
