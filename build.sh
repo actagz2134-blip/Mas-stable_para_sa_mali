@@ -7,14 +7,10 @@ HOST="github.com"
 REPO="bmdhacks/armsx2-turnip.git"
 MESA_URL="https://${HOST}/${REPO}"
 
-echo "Mesa URL: $MESA_URL"
-echo "Mesa Commit: $MESA_COMMIT"
-
 mkdir -p mesa
 git -C mesa init
 git -C mesa remote add origin "$MESA_URL"
 if ! git -C mesa fetch --depth 1 origin "$MESA_COMMIT"; then
-  echo "Shallow fetch failed, fetching malisx2 branch..."
   git -C mesa fetch --filter=blob:none origin malisx2
 fi
 git -C mesa checkout "$MESA_COMMIT"
@@ -24,19 +20,18 @@ ACTUAL_NDK="${ANDROID_NDK_HOME:-$1}"
 echo "Using NDK: $ACTUAL_NDK"
 sed -i "s|^ndk = .*|ndk = '$ACTUAL_NDK'|g" cross/android-aarch64.ini
 
-echo "=== 3. Configuring Meson (Gaming Stable) ==="
+echo "=== 3. Configuring Meson (Gaming Stable Release + LTO) ==="
 meson setup build-android \
   --cross-file cross/android-aarch64.ini \
   -Dbuildtype=release \
   -Db_ndebug=true \
-  -Db_lto=true \
-  -Dc_args="['-O3', '-fno-fast-math', '-fomit-frame-pointer', '-ffunction-sections', '-fdata-sections', '-Wno-error']" \
-  -Dcpp_args="['-O3', '-fno-fast-math', '-fomit-frame-pointer', '-ffunction-sections', '-fdata-sections', '-Wno-error']" \
-  -Dc_link_args="['-Wl,--gc-sections', '-Wl,-O1']" \
-  -Dcpp_link_args="['-static-libstdc++', '-Wl,--gc-sections', '-Wl,-O1']"
+  -Db_lto=true
 
 echo "=== 4. Compiling with Ninja ==="
-ninja -C build-android
+if ! ninja -C build-android; then
+  echo "=== Build failed, re-running single-threaded (-j1) to show exact error ==="
+  ninja -C build-android -j1
+fi
 
 echo "=== 5. Stripping Binary & Creating Adrenotools Zip ==="
 NDK_BIN="$ACTUAL_NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
@@ -47,7 +42,7 @@ cat << 'EOF' > package/meta.json
 {
   "schemaVersion": 1,
   "name": "MaliSX2 Gaming Stable",
-  "description": "Game-optimized MaliSX2 Vulkan driver (O3 + LTO + Safe Math)",
+  "description": "Game-optimized MaliSX2 Vulkan driver (Release + LTO + NDEBUG)",
   "author": "actagz2134-blip",
   "packageVersion": "1",
   "vendor": "Arm",
