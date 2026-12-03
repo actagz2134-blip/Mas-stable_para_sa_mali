@@ -15,6 +15,13 @@ jobs:
         with:
           submodules: recursive
 
+      - name: Checkout Required Mesa Commit
+        uses: actions/checkout@v4
+        with:
+          repository: Mesa3D/mesa
+          ref: b5f8787e44083b4840f605b595e79fcf61077175
+          path: mesa
+
       - name: Install system dependencies
         run: |
           sudo apt-get update
@@ -30,15 +37,6 @@ jobs:
           rustup default stable
           rustup target add aarch64-linux-android
           cargo install bindgen-cli --version 0.71.1 --locked
-
-      - name: Fetch Required Mesa Source Commit
-        run: |
-          MESA_COMMIT="b5f8787e44083b4840f605b595e79fcf61077175"
-          mkdir -p mesa
-          git -C mesa init
-          git -C mesa remote add origin https://github.com
-          git -C mesa fetch --depth 1 origin "$MESA_COMMIT"
-          git -C mesa checkout FETCH_HEAD
 
       - name: Setup Android NDK r28c
         uses: nttld/setup-ndk@v1
