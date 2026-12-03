@@ -1,26 +1,21 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-echo "=== 1. Finding Mesa URL & Commit ==="
-MESA_COMMIT=$(grep -hoE '[0-9a-f]{40}' meson.build README.md | head -n 1 || true)
-MESA_URL=$(grep -hoE 'https://[^"'\'' )]+mesa[^"'\'' )]*' README.md meson.build | head -n 1 || true)
+echo "=== 1. Checking Out bmdhacks/armsx2-turnip (branch: malisx2) ==="
+MESA_COMMIT=$(grep -hoE '[0-9a-f]{40}' meson.build | head -n 1)
+HOST="github.com"
+REPO="bmdhacks/armsx2-turnip.git"
+MESA_URL="https://${HOST}/${REPO}"
 
-if [ -z "$MESA_URL" ]; then
-  HOST="gitlab.freedesktop.org"
-  REPO="mesa/mesa.git"
-  MESA_URL="https://${HOST}/${REPO}"
-fi
-
-echo "Using Mesa URL: $MESA_URL"
-echo "Using Mesa Commit: $MESA_COMMIT"
+echo "Mesa URL: $MESA_URL"
+echo "Mesa Commit: $MESA_COMMIT"
 
 mkdir -p mesa
 git -C mesa init
 git -C mesa remote add origin "$MESA_URL"
 if ! git -C mesa fetch --depth 1 origin "$MESA_COMMIT"; then
-  echo "Shallow fetch failed, doing treeless clone..."
-  rm -rf mesa
-  git clone --filter=blob:none --no-checkout "$MESA_URL" mesa
+  echo "Shallow fetch failed, fetching malisx2 branch..."
+  git -C mesa fetch --filter=blob:none origin malisx2
 fi
 git -C mesa checkout "$MESA_COMMIT"
 
