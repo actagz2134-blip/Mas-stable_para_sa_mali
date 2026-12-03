@@ -16,11 +16,15 @@ jobs:
           submodules: recursive
 
       - name: Checkout Required Mesa Commit
-        uses: actions/checkout@v4
-        with:
-          repository: Mesa3D/mesa
-          ref: b5f8787e44083b4840f605b595e79fcf61077175
-          path: mesa
+        run: |
+          MESA_COMMIT="b5f8787e44083b4840f605b595e79fcf61077175"
+          HOST="gitlab.freedesktop.org"
+          REPO="mesa/mesa.git"
+          mkdir -p mesa
+          git -C mesa init
+          git -C mesa remote add origin "https://${HOST}/${REPO}"
+          git -C mesa fetch --depth 1 origin "$MESA_COMMIT"
+          git -C mesa checkout FETCH_HEAD
 
       - name: Install system dependencies
         run: |
