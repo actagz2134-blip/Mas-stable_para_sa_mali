@@ -15,13 +15,15 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Download Required Mesa Commit Archive
+      - name: Run Exact Mesa Checkout Command from README
         run: |
-          MESA_COMMIT="b5f8787e44083b4840f605b595e79fcf61077175"
-          HOST="gitlab.freedesktop.org"
-          PATH_PART="mesa/mesa/-/archive/${MESA_COMMIT}/mesa-${MESA_COMMIT}.tar.gz"
+          echo "=== Checking README.md for Mesa command ==="
+          grep -n -C 5 "b5f8787e44083b4840f605b595e79fcf61077175" README.md || cat README.md
           mkdir -p mesa
-          curl -fL "https://${HOST}/${PATH_PART}" | tar -xz --strip-components=1 -C mesa
+          git -C mesa init
+          MESA_CMD=$(grep -E "git.*b5f8787e44083b4840f605b595e79fcf61077175" README.md | sed 's/^[[:space:]]*//')
+          echo "Executing: $MESA_CMD"
+          eval "$MESA_CMD"
 
       - name: Install system dependencies
         run: |
