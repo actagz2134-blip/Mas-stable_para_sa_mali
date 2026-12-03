@@ -38,17 +38,14 @@ jobs:
           ndk-version: r28c
           add-to-path: true
 
-      - name: Create Gaming-Optimized Cross-File Override
+      - name: Verify NDK Path & Create Cross-File Override
         run: |
+          ACTUAL_NDK="${ANDROID_NDK_HOME:-${{ steps.setup-ndk.outputs.ndk-path }}}"
+          echo "Using NDK at: $ACTUAL_NDK"
+          ls -la "$ACTUAL_NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android29-clang"
           cat << EOF > ndk-override.ini
           [constants]
-          ndk = '${{ steps.setup-ndk.outputs.ndk-path }}'
-
-          [built-in options]
-          c_args = ['-O3', '-fno-fast-math', '-fomit-frame-pointer', '-ffunction-sections', '-fdata-sections', '-Wno-error']
-          cpp_args = ['-O3', '-fno-fast-math', '-fomit-frame-pointer', '-ffunction-sections', '-fdata-sections', '-Wno-error']
-          c_link_args = ['-Wl,--gc-sections', '-Wl,-O1']
-          cpp_link_args = ['-static-libstdc++', '-Wl,--gc-sections', '-Wl,-O1']
+          ndk = '$ACTUAL_NDK'
           EOF
 
       - name: Configure Meson (Gaming Stability & Performance)
@@ -58,7 +55,11 @@ jobs:
             --cross-file cross/android-aarch64.ini \
             -Dbuildtype=release \
             -Db_ndebug=true \
-            -Db_lto=true
+            -Db_lto=true \
+            -Dc_args="-O3 -fno-fast-math -fomit-frame-pointer -ffunction-sections -fdata-sections -Wno-error" \
+            -Dcpp_args="-O3 -fno-fast-math -fomit-frame-pointer -ffunction-sections -fdata-sections -Wno-error" \
+            -Dc_link_args="-Wl,--gc-sections -Wl,-O1" \
+            -Dcpp_link_args="-static-libstdc++ -Wl,--gc-sections -Wl,-O1"
 
       - name: Compile with Ninja
         run: |
@@ -66,7 +67,8 @@ jobs:
 
       - name: Strip Binary & Package Adrenotools Zip
         run: |
-          NDK_BIN="${{ steps.setup-ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          ACTUAL_NDK="${ANDROID_NDK_HOME:-${{ steps.setup-ndk.outputs.ndk-path }}}"
+          NDK_BIN="$ACTUAL_NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
           mkdir -p package
           "$NDK_BIN/llvm-strip" --strip-unneeded -o package/libvulkan_malisx2.so build-android/src/libvulkan_malisx2.so
 
