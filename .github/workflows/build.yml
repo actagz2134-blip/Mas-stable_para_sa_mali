@@ -18,7 +18,7 @@ jobs:
       - name: Install system dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build pkg-config python3-pip python3-mako python3-yaml libclang-dev zip
+          sudo apt-get install -y ninja-build pkg-config python3-pip python3-mako python3-yaml libclang-dev zip git
 
       - name: Install Meson >= 1.7
         run: |
@@ -30,6 +30,15 @@ jobs:
           rustup default stable
           rustup target add aarch64-linux-android
           cargo install bindgen-cli --version 0.71.1 --locked
+
+      - name: Fetch Required Mesa Source Commit
+        run: |
+          MESA_COMMIT=$(grep -oE '[0-9a-f]{40}' README.md meson.build | head -n 1)
+          echo "Fetching Mesa commit: $MESA_COMMIT"
+          git init mesa
+          git -C mesa remote add origin https://freedesktop.org
+          git -C mesa fetch --depth 1 origin "$MESA_COMMIT"
+          git -C mesa checkout FETCH_HEAD
 
       - name: Setup Android NDK r28c
         uses: nttld/setup-ndk@v1
@@ -43,7 +52,6 @@ jobs:
           ACTUAL_NDK="${ANDROID_NDK_HOME:-${{ steps.setup-ndk.outputs.ndk-path }}}"
           echo "Patching cross/android-aarch64.ini with NDK: $ACTUAL_NDK"
           sed -i "s|^ndk = .*|ndk = '$ACTUAL_NDK'|g" cross/android-aarch64.ini
-          head -n 28 cross/android-aarch64.ini
 
       - name: Configure Meson (Gaming Stability & Performance)
         run: |
