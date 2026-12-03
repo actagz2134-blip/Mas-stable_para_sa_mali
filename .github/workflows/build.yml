@@ -15,13 +15,13 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Checkout Required Mesa Commit
+      - name: Download Required Mesa Commit Archive
         run: |
           MESA_COMMIT="b5f8787e44083b4840f605b595e79fcf61077175"
           HOST="gitlab.freedesktop.org"
-          REPO="mesa/mesa.git"
-          git clone --filter=blob:none --no-checkout "https://${HOST}/${REPO}" mesa
-          git -C mesa checkout "$MESA_COMMIT"
+          PATH_PART="mesa/mesa/-/archive/${MESA_COMMIT}/mesa-${MESA_COMMIT}.tar.gz"
+          mkdir -p mesa
+          curl -fL "https://${HOST}/${PATH_PART}" | tar -xz --strip-components=1 -C mesa
 
       - name: Install system dependencies
         run: |
