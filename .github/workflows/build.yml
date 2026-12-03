@@ -15,14 +15,6 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Run Exact Mesa Checkout Command from Meson
-        run: |
-          mkdir -p mesa
-          git -C mesa init
-          MESA_CMD=$(grep -E "git -C mesa" meson.build README.md | sed 's/.*\(git -C mesa.*\)/\1/' | tr -d "'\"\\" | head -n 1)
-          echo "Found command: $MESA_CMD"
-          eval "$MESA_CMD"
-
       - name: Install system dependencies
         run: |
           sudo apt-get update
@@ -46,51 +38,8 @@ jobs:
           ndk-version: r28c
           add-to-path: true
 
-      - name: Patch Cross-File NDK Path Directly
-        run: |
-          ACTUAL_NDK="${ANDROID_NDK_HOME:-${{ steps.setup-ndk.outputs.ndk-path }}}"
-          echo "Patching cross/android-aarch64.ini with NDK: $ACTUAL_NDK"
-          sed -i "s|^ndk = .*|ndk = '$ACTUAL_NDK'|g" cross/android-aarch64.ini
-
-      - name: Configure Meson (Gaming Stability & Performance)
-        run: |
-          meson setup build-android \
-            --cross-file cross/android-aarch64.ini \
-            -Dbuildtype=release \
-            -Db_ndebug=true \
-            -Db_lto=true \
-            -Dc_args="['-O3', '-fno-fast-math', '-fomit-frame-pointer', '-ffunction-sections', '-fdata-sections', '-Wno-error']" \
-            -Dcpp_args="['-O3', '-fno-fast-math', '-fomit-frame-pointer', '-ffunction-sections', '-fdata-sections', '-Wno-error']" \
-            -Dc_link_args="['-Wl,--gc-sections', '-Wl,-O1']" \
-            -Dcpp_link_args="['-static-libstdc++', '-Wl,--gc-sections', '-Wl,-O1']"
-
-      - name: Compile with Ninja
-        run: |
-          ninja -C build-android
-
-      - name: Strip Binary & Package Adrenotools Zip
-        run: |
-          ACTUAL_NDK="${ANDROID_NDK_HOME:-${{ steps.setup-ndk.outputs.ndk-path }}}"
-          NDK_BIN="$ACTUAL_NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
-          mkdir -p package
-          "$NDK_BIN/llvm-strip" --strip-unneeded -o package/libvulkan_malisx2.so build-android/src/libvulkan_malisx2.so
-
-          cat << 'EOF' > package/meta.json
-          {
-            "schemaVersion": 1,
-            "name": "MaliSX2 Gaming Stable",
-            "description": "Game-optimized MaliSX2 Vulkan driver (O3 + LTO + Safe Math)",
-            "author": "actagz2134-blip",
-            "packageVersion": "1",
-            "vendor": "Arm",
-            "driverVersion": "0.6.1-game",
-            "minApi": 29,
-            "libraryName": "libvulkan_malisx2.so"
-          }
-          EOF
-
-          cd package
-          zip -r ../malisx2-gaming-stable.zip libvulkan_malisx2.so meta.json
+      - name: Run Build Script
+        run: bash build.sh "${{ steps.setup-ndk.outputs.ndk-path }}"
 
       - name: Upload Driver Artifact
         uses: actions/upload-artifact@v4
