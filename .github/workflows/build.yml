@@ -1,1 +1,95 @@
+name: Build MaliSX2 Gaming Stable Driver
 
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build pkg-config python3-pip python3-mako python3-yaml libclang-dev zip
+
+      - name: Install Meson >= 1.7
+        run: |
+          pip3 install --user "meson>=1.7.0"
+          echo "$HOME/.local/bin" >> $GITHUB_PATH
+
+      - name: Setup Rust and Bindgen
+        run: |
+          rustup default stable
+          rustup target add aarch64-linux-android
+          cargo install bindgen-cli --version 0.71.1 --locked
+
+      - name: Setup Android NDK r28c
+        uses: nttld/setup-ndk@v1
+        id: setup-ndk
+        with:
+          ndk-version: r28c
+          add-to-path: true
+
+      - name: Create Gaming-Optimized Cross-File Override
+        run: |
+          cat << EOF > ndk-override.ini
+          [constants]
+          ndk = '${{ steps.setup-ndk.outputs.ndk-path }}'
+
+          [built-in options]
+          c_args = ['-O3', '-fno-fast-math', '-fomit-frame-pointer', '-ffunction-sections', '-fdata-sections', '-Wno-error']
+          cpp_args = ['-O3', '-fno-fast-math', '-fomit-frame-pointer', '-ffunction-sections', '-fdata-sections', '-Wno-error']
+          c_link_args = ['-Wl,--gc-sections', '-Wl,-O1']
+          cpp_link_args = ['-static-libstdc++', '-Wl,--gc-sections', '-Wl,-O1']
+          EOF
+
+      - name: Configure Meson (Gaming Stability & Performance)
+        run: |
+          meson setup build-android \
+            --cross-file ndk-override.ini \
+            --cross-file cross/android-aarch64.ini \
+            -Dbuildtype=release \
+            -Db_ndebug=true \
+            -Db_lto=true
+
+      - name: Compile with Ninja
+        run: |
+          ninja -C build-android
+
+      - name: Strip Binary & Package Adrenotools Zip
+        run: |
+          NDK_BIN="${{ steps.setup-ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          mkdir -p package
+          "$NDK_BIN/llvm-strip" --strip-unneeded -o package/libvulkan_malisx2.so build-android/src/libvulkan_malisx2.so
+
+          cat << 'EOF' > package/meta.json
+          {
+            "schemaVersion": 1,
+            "name": "MaliSX2 Gaming Stable",
+            "description": "Game-optimized MaliSX2 Vulkan driver (O3 + LTO + Safe Math)",
+            "author": "actagz2134-blip",
+            "packageVersion": "1",
+            "vendor": "Arm",
+            "driverVersion": "0.6.1-game",
+            "minApi": 29,
+            "libraryName": "libvulkan_malisx2.so"
+          }
+          EOF
+
+          cd package
+          zip -r ../malisx2-gaming-stable.zip libvulkan_malisx2.so meta.json
+
+      - name: Upload Driver Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: malisx2-gaming-stable
+          path: malisx2-gaming-stable.zip
+          
