@@ -2,8 +2,8 @@
 set -euo pipefail
 
 echo "=== 1. Finding Mesa URL & Commit ==="
-MESA_COMMIT=$(grep -oE '[0-9a-f]{40}' meson.build README.md | head -n 1 || true)
-MESA_URL=$(grep -oE 'https://[^"'\'' )]+mesa[^"'\'' )]*' README.md meson.build | head -n 1 || true)
+MESA_COMMIT=$(grep -hoE '[0-9a-f]{40}' meson.build README.md | head -n 1 || true)
+MESA_URL=$(grep -hoE 'https://[^"'\'' )]+mesa[^"'\'' )]*' README.md meson.build | head -n 1 || true)
 
 if [ -z "$MESA_URL" ]; then
   HOST="gitlab.freedesktop.org"
