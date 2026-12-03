@@ -20,11 +20,8 @@ jobs:
           MESA_COMMIT="b5f8787e44083b4840f605b595e79fcf61077175"
           HOST="gitlab.freedesktop.org"
           REPO="mesa/mesa.git"
-          mkdir -p mesa
-          git -C mesa init
-          git -C mesa remote add origin "https://${HOST}/${REPO}"
-          git -C mesa fetch --depth 1 origin "$MESA_COMMIT"
-          git -C mesa checkout FETCH_HEAD
+          git clone --filter=blob:none --no-checkout "https://${HOST}/${REPO}" mesa
+          git -C mesa checkout "$MESA_COMMIT"
 
       - name: Install system dependencies
         run: |
